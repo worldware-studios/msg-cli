@@ -135,11 +135,12 @@ describe("format XLIFF integration", () => {
     expect(byKey.hello!.value).toContain("Hello");
   });
 
-  test("export→import round-trip keeps placeholders in MF1 plurals and selects (#81, #82)", () => {
+  test("export→import round-trip keeps placeholders in MF1 plurals and selects (#81, #82, #85)", () => {
     const project = createProject("mf1App", { format: "MF1" });
     const values: Record<string, string> = {
       cart: "{count, plural, one {{name} has # item} other {{name} has # items}}",
       due: "{count, plural, one {# item, {d, date, short}} other {# items, {d, date, short}}}",
+      nested: "{a, plural, other {{b, plural, one {{a} in # box} other {{a} in # boxes}}}}",
       bag: "{g, select, male {{name} left his bag} other {{name} left their bag}}",
       quotes: "{count, plural, one {it''s l''{name}} other {they''re l''{name}}}",
     };

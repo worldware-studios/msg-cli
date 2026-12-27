@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { mf1ToMessage } from "@messageformat/icu-messageformat-1";
 import { parse } from "@messageformat/parser";
 import {
   mf1MessageToPgsExport,
@@ -119,6 +120,36 @@ describe("pgs-mf1", () => {
     expect(back).toContain("\\\\");
     const parsed = JSON.parse(JSON.stringify({ value: back })) as { value: string };
     expect(parsed.value).toBe(back);
+  });
+
+  describe("messages with several plural variables (#85)", () => {
+    test.each([
+      ["{a, plural, other {# in {b, plural, other {# boxes}}}}", "{a} in # boxes"],
+      ["{a, plural, other {{b, plural, other {{a} of #}}}}", "{a} of #"],
+      ["{a, plural, other {{b, selectordinal, other {{a}: #th}}}}", "{a}: #th"],
+      ["{a, plural, other {# files}} in {b, plural, other {# folders}}", "{a} files in # folders"],
+      // Only one plural variable: still written as #.
+      ["{a, plural, other {{g, select, other {{a} or #}}}}", "# or #"],
+      ["{g, select, other {{a, plural, other {# files}}}}", "# files"],
+    ])("%s keeps its numbers after export and import", (src, segment) => {
+      const exp = mf1MessageToPgsExport(src)!;
+      expect(exp.segments.map((s) => s.sourcePattern)).toEqual([segment]);
+
+      const back = pgsImportToMf1Message(
+        exp.switchAttr,
+        exp.segments.map((s) => ({ caseAttr: s.caseAttr, body: s.sourcePattern }))
+      )!;
+      const format = (mf1: string) => mf1ToMessage("en", mf1).format({ a: 3000, b: 5, g: "x" });
+      expect(format(back)).toBe(format(src));
+    });
+
+    test("import writes {$name} as # only for the innermost plural variable", () => {
+      expect(
+        pgsImportToMf1Message("plural:a plural:b", [
+          { caseAttr: "other other", body: "{$a} in {$b} boxes" },
+        ])
+      ).toBe("{a, plural, other {{b, plural, other {{a} in # boxes}}}}");
+    });
   });
 
   describe("typed placeholders keep their format on export (#82)", () => {
