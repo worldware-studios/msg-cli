@@ -311,11 +311,12 @@ type ImportedMessage = {
 function processUnitsFromItems(
   units: unknown[],
   fileAttrs: FileLevelAttrs,
-  space: XmlSpace
+  space: XmlSpace,
+  warn: (message: string) => void
 ): ImportedMessage[] {
   const messages: ImportedMessage[] = [];
   for (const u of units) {
-    const msg = processUnit(u as Record<string, unknown>, fileAttrs, space);
+    const msg = processUnit(u as Record<string, unknown>, fileAttrs, space, warn);
     if (msg) messages.push(msg);
   }
   return messages;
@@ -325,7 +326,8 @@ function processUnitsFromItems(
 function processGroupsForMessages(
   groups: unknown[],
   fileAttrs: FileLevelAttrs,
-  space: XmlSpace
+  space: XmlSpace,
+  warn: (message: string) => void
 ): ImportedMessage[] {
   const messages: ImportedMessage[] = [];
   for (const item of groups) {
@@ -333,11 +335,11 @@ function processGroupsForMessages(
     const groupSpace = resolveXmlSpace(obj, space);
     if (obj.unit) {
       const units = Array.isArray(obj.unit) ? obj.unit : [obj.unit];
-      messages.push(...processUnitsFromItems(units, fileAttrs, groupSpace));
+      messages.push(...processUnitsFromItems(units, fileAttrs, groupSpace, warn));
     }
     if (obj.group) {
       const nestedGroups = Array.isArray(obj.group) ? obj.group : [obj.group];
-      messages.push(...processGroupsForMessages(nestedGroups, fileAttrs, groupSpace));
+      messages.push(...processGroupsForMessages(nestedGroups, fileAttrs, groupSpace, warn));
     }
   }
   return messages;
@@ -346,7 +348,8 @@ function processGroupsForMessages(
 function processUnit(
   unit: Record<string, unknown>,
   fileAttrs: FileLevelAttrs,
-  inheritedSpace: XmlSpace
+  inheritedSpace: XmlSpace,
+  warn: (message: string) => void
 ): ImportedMessage | null {
   const space = resolveXmlSpace(unit, inheritedSpace);
   const name = (unit["@_name"] ?? unit["@_id"] ?? "") as string;
@@ -397,7 +400,11 @@ function processUnit(
     }));
     const rebuilt =
       format === "MF1"
-        ? pgsImportToMf1Message(pgsSwitch, importSegments)
+        ? pgsImportToMf1Message(pgsSwitch, importSegments, ({ caseAttr, body }) =>
+            warn(
+              `Message '${name}', case '${caseAttr}': not valid MF1, imported as literal text: ${body}`
+            )
+          )
         : pgsImportToSelectMessage(pgsSwitch, importSegments);
     value = rebuilt ?? joinSegmentTexts();
   } else {
@@ -430,6 +437,7 @@ function processUnit(
  * @param project - MsgProject instance
  * @param targetLocales - Array of supported target locale keys
  * @param xliffSpace - `xml:space` from the xliff root, inherited by the file (default `default`)
+ * @param warn - Receives a message for each MF1 segment that cannot be converted
  * @returns MsgResource or null if file should be skipped (monolingual or unsupported locale)
  */
 export function extractResourceFromXliffFile(
@@ -437,7 +445,8 @@ export function extractResourceFromXliffFile(
   xliffTrgLang: string | undefined,
   project: { locales: { targetLocales: Record<string, string[]> } },
   targetLocales: string[],
-  xliffSpace: XmlSpace = "default"
+  xliffSpace: XmlSpace = "default",
+  warn: (message: string) => void = () => {}
 ): MsgResource | null {
   const trgLang = (fileEl["@_trgLang"] ?? xliffTrgLang) as string | undefined;
   if (!trgLang) return null; // Monolingual, skip
@@ -478,12 +487,14 @@ export function extractResourceFromXliffFile(
     ...processUnitsFromItems(
       fileEl.unit ? (Array.isArray(fileEl.unit) ? fileEl.unit : [fileEl.unit]) : [],
       fileAttrs,
-      fileSpace
+      fileSpace,
+      warn
     ),
     ...processGroupsForMessages(
       fileEl.group ? (Array.isArray(fileEl.group) ? fileEl.group : [fileEl.group]) : [],
       fileAttrs,
-      fileSpace
+      fileSpace,
+      warn
     ),
   ];
 
@@ -525,8 +536,9 @@ export function translationFilePaths(result: ImportResult): string[] {
  * @param projectsDir - Absolute path to i18n/projects
  * @param projectName - Project name (from filename, for loading MsgProject)
  * @param filenameLocale - Locale from the file name, if any; must match the file's `trgLang`
- * @param warn - Receives a message for each skip the user should hear about
- *   (monolingual file, file name locale that disagrees with `trgLang`)
+ * @param warn - Receives a message for each problem the user should hear about
+ *   (monolingual file, file name locale that disagrees with `trgLang`, MF1
+ *   segment that cannot be converted)
  * @returns ImportResult (locale = the file's `trgLang`) or null if the file should be skipped
  */
 export async function processXliffFile(
@@ -584,7 +596,8 @@ export async function processXliffFile(
       xliffTrgLang,
       project,
       targetLocales,
-      xliffSpace
+      xliffSpace,
+      (message) => warn(`${xliffPath}: ${message}`)
     );
     if (resource) {
       const json = resource.toJSON(true); // strip notes

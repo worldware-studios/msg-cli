@@ -177,10 +177,13 @@ function serializeCaseTree(
 /**
  * Builds an ICU MessageFormat 1 string from PGS `pgs:switch` and segment bodies.
  * Multi-selector switches are nested as ICU select/plural trees.
+ * `onInvalid` receives each segment whose body cannot be read as MF1; the body
+ * is then kept as literal text.
  */
 export function pgsImportToMf1Message(
   switchAttr: string,
-  segments: PgsSegmentImport[]
+  segments: PgsSegmentImport[],
+  onInvalid: (segment: PgsSegmentImport) => void = () => {}
 ): string | null {
   const parsedSwitch = parsePgsSwitch(switchAttr);
   if (!parsedSwitch || parsedSwitch.length === 0) return null;
