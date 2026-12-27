@@ -4,7 +4,7 @@
  *
  * Export path: MF1 → MF2 data model (via `@messageformat/icu-messageformat-1`)
  * → shared PGS classification used by `pgs-mf2.ts`, with segment bodies
- * rewritten to ICU-friendly text (`#` / `{name}`).
+ * rewritten to ICU-friendly text (`#` / `{name}` / `{name, type, style}`).
  * Import path: PGS → nested ICU MF1 string, with valid MF1 bodies kept as written.
  */
 
@@ -65,7 +65,8 @@ function pluralVarNames(parsedSwitch: ParsedPgsSwitch): Set<string> {
 
 /**
  * Converts an MF2 segment pattern into an ICU MF1 case body.
- * Plural/ordinal selector vars become `#`; other vars become `{name}`.
+ * Plural/ordinal selector vars become `#`; other vars become `{name}`. A typed
+ * placeholder keeps its type and style: `{name, date, short}`.
  * Returns null if the body is not an MF2 pattern or has a part MF1 can't express.
  */
 function mf2BodyToMf1(body: string, hashVars: Set<string>): string | null {
@@ -170,15 +171,30 @@ function patternPartsToMf1(
     const expr = part as {
       type?: string;
       arg?: { type?: string; name?: string };
+      functionRef?: unknown;
+      attributes?: Record<string, unknown>;
     };
     if (expr.type === "expression" && expr.arg?.type === "variable" && expr.arg.name) {
       const name = expr.arg.name;
-      out += hashVars.has(name) ? "#" : `{${name}}`;
+      if (expr.functionRef) {
+        // mf1ToMessageData keeps the original MF1 type and style as attributes.
+        const argType = literalValue(expr.attributes?.["mf1:argType"]);
+        if (!argType) return null;
+        const argStyle = literalValue(expr.attributes?.["mf1:argStyle"]);
+        out += `{${[name, argType, ...(argStyle ? [argStyle] : [])].join(", ")}}`;
+      } else {
+        out += hashVars.has(name) ? "#" : `{${name}}`;
+      }
       continue;
     }
     return null;
   }
   return out;
+}
+
+function literalValue(node: unknown): string | undefined {
+  const literal = node as { type?: string; value?: string } | undefined;
+  return literal?.type === "literal" ? literal.value : undefined;
 }
 
 /** Escape `{` / `}` in literal ICU text (leave `#` as-is for translators). */
