@@ -121,6 +121,38 @@ describe("pgs-mf1", () => {
     expect(parsed.value).toBe(back);
   });
 
+  describe("typed placeholders keep their format on export (#82)", () => {
+    const placeholders = [
+      "{d, date}",
+      "{d, date, short}",
+      "{d, date, ::yMMMd}",
+      "{d, time, short}",
+      "{n, number}",
+      "{n, number, percent}",
+      "{n, number, ::currency/EUR}",
+      "{n, spellout}",
+    ];
+
+    test.each(placeholders)("%s in a plural and in a select", (placeholder) => {
+      const cases = `one {{name}: ${placeholder}} other {{name}, ${placeholder}}`;
+      const bodies = [`{name}: ${placeholder}`, `{name}, ${placeholder}`];
+      for (const src of [`{count, plural, ${cases}}`, `{kind, select, ${cases}}`]) {
+        const exp = mf1MessageToPgsExport(src)!;
+        expect(exp.segments.map((s) => s.sourcePattern)).toEqual(bodies);
+        const back = pgsImportToMf1Message(
+          exp.switchAttr,
+          exp.segments.map((s) => ({ caseAttr: s.caseAttr, body: s.sourcePattern }))
+        );
+        expect(back).toBe(src);
+      }
+    });
+
+    test("a formatted plural variable keeps its format; a plain one is still #", () => {
+      const exp = mf1MessageToPgsExport("{n, plural, other {{n, number, percent} {n} #}}");
+      expect(exp!.segments[0]!.sourcePattern).toBe("{n, number, percent} # #");
+    });
+  });
+
   describe("segment bodies are read as MF1 on import (#81)", () => {
     const roundTrip = (src: string, onInvalid?: () => void) => {
       const exp = mf1MessageToPgsExport(src)!;
