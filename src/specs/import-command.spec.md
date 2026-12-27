@@ -54,6 +54,7 @@ Unit `type` values `msg:NONE` / `msg:MF1` / `msg:MF2` (or bare format tokens) ar
 
 - It `should not process monolingual xliff 2.0 files with no trgLang`
 - It `must use the file's trgLang as its locale, and skip with a warning a file whose file name locale differs from trgLang (case-insensitive)`
+- It `must read MF1 segment bodies as MF1 and keep valid ones as written, and must import a body that is not valid MF1 as literal text with a warning, never dropping part of it`
 
 ## 5. Design
 
@@ -214,6 +215,16 @@ Unit `type` values `msg:NONE` / `msg:MF1` / `msg:MF2` (or bare format tokens) ar
   - Then:
 
 #### Edge Cases
+
+- _[Placeholder in an MF1 plural or select]_
+  - Given: a `type="msg:MF1"` unit with `pgs:switch="plural:n"` whose `other` target is `{name} has # items` (or `{$name} has # items`)
+  - When: the user runs `import`
+  - Then: the message value is `{n, plural, other {{name} has # items}}`
+
+- _[Invalid MF1 segment]_
+  - Given: the same unit with the target `{user-name}: #`
+  - When: the user runs `import`
+  - Then: the warning `<path>: Message '<key>', case 'other': not valid MF1, imported as literal text: {user-name}: #` is shown, and the message value is `{n, plural, other {'{'user-name'}': #}}`
 
 - _[Two xliff files write the same translation file]_
   - Given: `l10n/xliff/test.zh.xliff` and `l10n/xliff/zh/test.xliff`, both `trgLang="zh"` with `original="Example.json"`

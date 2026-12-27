@@ -263,6 +263,7 @@ Import translations from bilingual XLIFF 2.0 or 2.2 files in `l10n/xliff` to JSO
 
 - Unit `type` of `msg:NONE` / `msg:MF1` / `msg:MF2` (or bare `NONE` / `MF1` / `MF2`) is restored as the message `attributes.format`.
 - Units with `pgs:switch` are reassembled from segment bodies (`<target>` when present): **MF1** → nested ICU MessageFormat 1; otherwise (including missing type) → MessageFormat 2 `.match`. Single-segment units are unchanged.
+- MF1 segment bodies are read as MF1 and kept as written: `#`, `{name}`, `{d, date, short}`, and quoted text such as `'{'`. MF2-style `{$name}` is also accepted and becomes `{name}`; in MF2 segments it stays `{$name}`. A segment that is not valid MF1 is imported as literal text, with a warning that names the file, message, and case.
 
 **Inline elements on import:** segment text is rebuilt in document order, keeping the text and spacing around inline elements (e.g. `Hello <pc id="1">bold</pc>!` → `Hello bold!`).
 
