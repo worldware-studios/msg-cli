@@ -83,6 +83,16 @@ that phase pass.
 - If an issue builds on code from an unmerged PR, ask the user whether to wait
   for that PR to merge (then branch off `main`) or to stack: branch off the
   PR's branch, open the PR against it, and retarget to `main` once it merges.
+- **Stacked PRs get no CI until they target `main`:** `ci.yml` only runs for
+  PRs based on `main`. Run the Definition of done checks locally and keep the
+  stacked PR a draft. Once the first PR merges:
+  1. Retarget: `gh pr edit <n> --base main`. This alone does not start CI.
+  2. Merge `origin/main` into the stacked branch. Expect conflicts, because the
+     first PR was squashed. If `git diff origin/main <first PR's branch>` is
+     empty, the stacked branch already has everything, so keep its version
+     (`git checkout --ours`). Otherwise resolve the conflicts by hand.
+  3. Re-run the local checks and push, which starts CI. Mark the PR ready when
+     CI is green.
 
 ## Commits
 
