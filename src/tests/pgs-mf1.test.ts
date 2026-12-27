@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   mf1MessageToPgsExport,
   pgsImportToMf1Message,
@@ -120,6 +120,57 @@ describe("pgs-mf1", () => {
     expect(parsed.value).toBe(back);
   });
 
+  describe("segment bodies are read as MF1 on import (#81)", () => {
+    const roundTrip = (src: string, onInvalid?: () => void) => {
+      const exp = mf1MessageToPgsExport(src)!;
+      return pgsImportToMf1Message(
+        exp.switchAttr,
+        exp.segments.map((s) => ({ caseAttr: s.caseAttr, body: s.sourcePattern })),
+        onInvalid
+      );
+    };
+
+    test.each([
+      "{count, plural, one {{name} has # item} other {{name} has # items}}",
+      "{n, selectordinal, one {{name} is #st} other {{name} is #th}}",
+      "{g, select, male {{name} left his bag} other {{name} left their bag}}",
+      "{n, plural, one {it''s '{'one'}'} other {they''re #}}",
+    ])("round-trips %s unchanged", (src) => {
+      const onInvalid = vi.fn();
+      expect(roundTrip(src, onInvalid)).toBe(src);
+      expect(onInvalid).not.toHaveBeenCalled();
+    });
+
+    test("keeps a typed placeholder in a segment", () => {
+      expect(
+        pgsImportToMf1Message("plural:n", [
+          { caseAttr: "other", body: "# items, {d, date, short}" },
+        ])
+      ).toBe("{n, plural, other {# items, {d, date, short}}}");
+    });
+
+    test("accepts {$name} beside MF1 placeholders, but not inside quotes", () => {
+      const onInvalid = vi.fn();
+      expect(
+        pgsImportToMf1Message(
+          "plural:n",
+          [{ caseAttr: "other", body: "{$n} {$a} {b} '{$c}'" }],
+          onInvalid
+        )
+      ).toBe("{n, plural, other {# {a} {b} '{$c}'}}");
+      expect(onInvalid).not.toHaveBeenCalled();
+    });
+
+    test("a trailing apostrophe does not quote the brace that closes the case", () => {
+      expect(
+        pgsImportToMf1Message("plural:n", [
+          { caseAttr: "one", body: "the dogs'" },
+          { caseAttr: "other", body: "end '{'" },
+        ])
+      ).toBe("{n, plural, one {the dogs''} other {end '{'}}");
+    });
+  });
+
   describe("edge cases", () => {
     test("import rejects an empty segment list and case/switch arity mismatches", () => {
       expect(pgsImportToMf1Message("plural:n", [])).toBeNull();
@@ -144,11 +195,18 @@ describe("pgs-mf1", () => {
       expect(result).toContain("'{'$a :string'}'");
     });
 
-    test("import drops inline expressions that are not variable references", () => {
-      expect(
-        pgsImportToMf1Message("select:g", [{ caseAttr: "other", body: "a {|lit|} b" }])
-      ).toBe("{g, select, other {a  b}}");
-    });
+    test.each(["a {|lit|} b", "{user-name}", "{d, date, short", "a } b", "x} few {y"])(
+      "import reports %j and keeps it as literal text",
+      (body) => {
+        const onInvalid = vi.fn();
+        const segment = { caseAttr: "other", body };
+        const literal = body.replace(/[{}]/g, "'$&'");
+        expect(pgsImportToMf1Message("select:g", [segment], onInvalid)).toBe(
+          `{g, select, other {${literal}}}`
+        );
+        expect(onInvalid.mock.calls).toEqual([[segment]]);
+      }
+    );
 
     test("import writes non-plural variables as {name} and plural variables as #", () => {
       expect(

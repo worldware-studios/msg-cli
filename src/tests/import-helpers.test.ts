@@ -710,6 +710,49 @@ one {{一}}
       expect(parsed.messages[0]!.value).not.toContain("\\\\{name\\\\}");
     });
 
+    test.each([
+      ["msg:MF1", "{n, plural, other {{name}: #}}"],
+      ["msg:MF2", ".input {$n :number}\n.match $n\n* {{{$name}: {$n}}}"],
+      [undefined, ".input {$n :number}\n.match $n\n* {{{$name}: {$n}}}"],
+    ])("converts {$name} in PGS segments only for MF1 (type %s)", (type, expected) => {
+      const unit = {
+        "@_id": "u1",
+        "@_name": "items",
+        ...(type && { "@_type": type }),
+        "@_pgs:switch": "plural:n",
+        segment: { "@_pgs:case": "other", source: "x", target: "{$name}: {$n}" },
+      };
+      const result = extractResourceFromXliffFile(
+        { "@_original": "R.json", "@_trgLang": "zh", unit },
+        "zh",
+        project,
+        ["zh"]
+      );
+      expect(result!.get("items")?.value).toBe(expected);
+    });
+
+    test("warns with the message key and case when an MF1 segment is invalid", () => {
+      const warn = vi.fn();
+      const unit = {
+        "@_id": "u1",
+        "@_name": "cart",
+        "@_type": "msg:MF1",
+        "@_pgs:switch": "plural:n",
+        segment: { "@_pgs:case": "other", source: "x", target: "{user-name} #" },
+      };
+      extractResourceFromXliffFile(
+        { "@_original": "R.json", "@_trgLang": "zh", group: { group: { unit } } },
+        "zh",
+        project,
+        ["zh"],
+        "default",
+        warn
+      );
+      expect(warn.mock.calls).toEqual([
+        ["Message 'cart', case 'other': not valid MF1, imported as literal text: {user-name} #"],
+      ]);
+    });
+
     test("preserves backslash sequences in PGS MF1 segment bodies", () => {
       const body = "Hello \\{name\\}";
       const fileEl = {
