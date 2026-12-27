@@ -34,10 +34,10 @@ export function mf1MessageToPgsExport(
     if (!exp) return null;
     const parsedSwitch = parsePgsSwitch(exp.switchAttr);
     if (!parsedSwitch) return null;
-    const hashVars = pluralVarNames(parsedSwitch);
+    const hashVar = octothorpeVarName(parsedSwitch);
     const segments: PgsSegmentExport[] = [];
     for (const seg of exp.segments) {
-      const sourcePattern = mf2BodyToMf1(seg.sourcePattern, hashVars);
+      const sourcePattern = mf2BodyToMf1(seg.sourcePattern, hashVar);
       // Export the message whole rather than with a part missing.
       if (sourcePattern == null) return null;
       segments.push({ caseAttr: seg.caseAttr, sourcePattern });
@@ -54,22 +54,24 @@ function kindToIcuType(kind: PgsSelectorKind): "plural" | "selectordinal" | "sel
   return "select";
 }
 
-/** Names of plural/ordinal selectors (their `#` octothorpe in ICU). */
-function pluralVarNames(parsedSwitch: ParsedPgsSwitch): Set<string> {
-  const names = new Set<string>();
-  for (const { kind, name } of parsedSwitch) {
-    if (kind === "plural" || kind === "ordinal") names.add(name);
-  }
-  return names;
+/**
+ * Name of the variable that `#` stands for: the last plural/ordinal selector,
+ * which import nests innermost. Other plural variables need `{name}`, because
+ * `#` would read as this one.
+ */
+function octothorpeVarName(parsedSwitch: ParsedPgsSwitch): string | undefined {
+  return parsedSwitch.findLast(
+    ({ kind }) => kind === "plural" || kind === "ordinal"
+  )?.name;
 }
 
 /**
  * Converts an MF2 segment pattern into an ICU MF1 case body.
- * Plural/ordinal selector vars become `#`; other vars become `{name}`. A typed
+ * `hashVar` becomes `#`; other vars become `{name}`. A typed
  * placeholder keeps its type and style: `{name, date, short}`.
  * Returns null if the body is not an MF2 pattern or has a part MF1 can't express.
  */
-function mf2BodyToMf1(body: string, hashVars: Set<string>): string | null {
+function mf2BodyToMf1(body: string, hashVar: string | undefined): string | null {
   const trimmed = body.trim();
   if (!trimmed) return "";
   try {
@@ -77,7 +79,7 @@ function mf2BodyToMf1(body: string, hashVars: Set<string>): string | null {
     if ((msg as { type?: string }).type !== "message") return null;
     return patternPartsToMf1(
       (msg as { pattern: unknown[] }).pattern,
-      hashVars
+      hashVar
     );
   } catch {
     return null;
@@ -122,12 +124,12 @@ function doubleLoneApostrophes(body: string): string {
  * Rewrites MF2 `{$name}` as MF1. Apostrophes don't quote in MF2, so the one in
  * `l'{$name}` is kept as text; only an exact `'{$name}'` is left as MF1 quoting.
  */
-function mf2VariablesToMf1(body: string, hashVars: Set<string>): string {
+function mf2VariablesToMf1(body: string, hashVar: string | undefined): string {
   return body.replace(
     /''|'\{\s*\$\w+\s*\}'(?!')|('?)\{\s*\$([A-Za-z_]\w*)\s*\}|'[{}#](?:[^']|'')*'(?!')/g,
     (match, apostrophe?: string, name?: string) => {
       if (!name) return match;
-      const placeholder = hashVars.has(name) ? "#" : `{${name}}`;
+      const placeholder = name === hashVar ? "#" : `{${name}}`;
       return (apostrophe ? "''" : "") + placeholder;
     }
   );
@@ -145,10 +147,10 @@ function mf2EscapedBracesToMf1(body: string): string {
  * written, so placeholders, formats and quoting survive. MF2-style `{$name}` and
  * `\{` are also accepted. Returns null if the body can't be read either way.
  */
-function importedBodyToMf1(body: string, hashVars: Set<string>): string | null {
+function importedBodyToMf1(body: string, hashVar: string | undefined): string | null {
   // Quoting differs: `'#'` is only special inside a plural.
-  const type = hashVars.size > 0 ? "plural" : "select";
-  const mf1 = mf2VariablesToMf1(body.trim(), hashVars);
+  const type = hashVar ? "plural" : "select";
+  const mf1 = mf2VariablesToMf1(body.trim(), hashVar);
   for (const candidate of [mf1, mf2EscapedBracesToMf1(mf1)]) {
     const safe = doubleLoneApostrophes(candidate);
     if (isMf1CaseBody(safe, type)) return safe;
@@ -159,7 +161,7 @@ function importedBodyToMf1(body: string, hashVars: Set<string>): string | null {
 /** Returns null if a part can't be expressed in MF1, so callers never lose it silently. */
 function patternPartsToMf1(
   pattern: unknown[],
-  hashVars: Set<string>
+  hashVar: string | undefined
 ): string | null {
   let out = "";
   for (const part of pattern) {
@@ -183,7 +185,7 @@ function patternPartsToMf1(
         const argStyle = literalValue(expr.attributes?.["mf1:argStyle"]);
         out += `{${[name, argType, ...(argStyle ? [argStyle] : [])].join(", ")}}`;
       } else {
-        out += hashVars.has(name) ? "#" : `{${name}}`;
+        out += name === hashVar ? "#" : `{${name}}`;
       }
       continue;
     }
@@ -276,13 +278,13 @@ export function pgsImportToMf1Message(
   const n = parsedSwitch.length;
   if (segments.length === 0) return null;
 
-  const hashVars = pluralVarNames(parsedSwitch);
+  const hashVar = octothorpeVarName(parsedSwitch);
   const tree: CaseTree = new Map();
 
   for (const seg of segments) {
     const tokens = seg.caseAttr.trim().split(/\s+/).filter(Boolean);
     if (tokens.length !== n) return null;
-    let body = importedBodyToMf1(seg.body, hashVars);
+    let body = importedBodyToMf1(seg.body, hashVar);
     if (body == null) {
       onInvalid(seg);
       body = escapeIcuLiteral(seg.body.trim());
