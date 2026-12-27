@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { parse } from "@messageformat/parser";
 import {
   mf1MessageToPgsExport,
   pgsImportToMf1Message,
@@ -169,6 +170,56 @@ describe("pgs-mf1", () => {
         ])
       ).toBe("{n, plural, one {the dogs''} other {end '{'}}");
     });
+
+    test.each(["{name}", "{$name}"])(
+      "an apostrophe before %s stays text when several cases have one",
+      (placeholder) => {
+        const body = `l'${placeholder}`;
+        const result = pgsImportToMf1Message("plural:n", [
+          { caseAttr: "one", body },
+          { caseAttr: "other", body },
+        ]);
+        expect(result).toBe("{n, plural, one {l''{name}} other {l''{name}}}");
+      }
+    );
+
+    test("apostrophes before two {$name} placeholders do not quote the text between", () => {
+      expect(
+        pgsImportToMf1Message("select:g", [
+          { caseAttr: "other", body: "l'{$a} d'{$b}" },
+        ])
+      ).toBe("{g, select, other {l''{a} d''{b}}}");
+    });
+
+    test("reports quoted text the MF1 parser rejects in a select", () => {
+      const onInvalid = vi.fn();
+      const segment = { caseAttr: "other", body: "'#{'" };
+      const result = pgsImportToMf1Message("select:g", [segment], onInvalid);
+      expect(onInvalid).toHaveBeenCalledWith(segment);
+      expect(() => parse(result!)).not.toThrow();
+    });
+
+    test("writes MF2-escaped braces as quoted MF1 text", () => {
+      expect(
+        pgsImportToMf1Message("select:g", [{ caseAttr: "other", body: "\\{\\{ {$a} \\}" }])
+      ).toBe("{g, select, other {'{{' {a} '}'}}");
+    });
+
+    test.each(["{{a}}", "}}", "{'{ it's", "{}'", "a {"])(
+      "invalid segment %j reads back as the same literal text",
+      (body) => {
+        const onInvalid = vi.fn();
+        const result = pgsImportToMf1Message(
+          "select:g",
+          [{ caseAttr: "one", body }, { caseAttr: "other", body: "x" }],
+          onInvalid
+        );
+        expect(onInvalid).toHaveBeenCalledTimes(1);
+        expect(parse(result!)).toMatchObject([
+          { cases: [{ tokens: [{ type: "content", value: body }] }, { tokens: [{ value: "x" }] }] },
+        ]);
+      }
+    );
   });
 
   describe("edge cases", () => {

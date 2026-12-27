@@ -5,7 +5,7 @@
  * Export path: MF1 → MF2 data model (via `@messageformat/icu-messageformat-1`)
  * → shared PGS classification used by `pgs-mf2.ts`, with segment bodies
  * rewritten to ICU-friendly text (`#` / `{name}`).
- * Import path: PGS → nested ICU MF1 string.
+ * Import path: PGS → nested ICU MF1 string, with valid MF1 bodies kept as written.
  */
 
 import { parse } from "@messageformat/parser";
@@ -35,13 +35,14 @@ export function mf1MessageToPgsExport(
     const parsedSwitch = parsePgsSwitch(exp.switchAttr);
     if (!parsedSwitch) return null;
     const hashVars = pluralVarNames(parsedSwitch);
-    return {
-      switchAttr: exp.switchAttr,
-      segments: exp.segments.map((seg) => ({
-        caseAttr: seg.caseAttr,
-        sourcePattern: segmentBodyToMf1(seg.sourcePattern, hashVars),
-      })),
-    };
+    const segments: PgsSegmentExport[] = [];
+    for (const seg of exp.segments) {
+      const sourcePattern = mf2BodyToMf1(seg.sourcePattern, hashVars);
+      // Export the message whole rather than with a part missing.
+      if (sourcePattern == null) return null;
+      segments.push({ caseAttr: seg.caseAttr, sourcePattern });
+    }
+    return { switchAttr: exp.switchAttr, segments };
   } catch {
     return null;
   }
@@ -63,40 +64,109 @@ function pluralVarNames(parsedSwitch: ParsedPgsSwitch): Set<string> {
 }
 
 /**
- * Converts an MF2 segment pattern (or plain text) into an ICU MF1 case body.
+ * Converts an MF2 segment pattern into an ICU MF1 case body.
  * Plural/ordinal selector vars become `#`; other vars become `{name}`.
+ * Returns null if the body is not an MF2 pattern or has a part MF1 can't express.
  */
-function segmentBodyToMf1(
-  body: string,
-  hashVars: Set<string>
-): string {
+function mf2BodyToMf1(body: string, hashVars: Set<string>): string | null {
   const trimmed = body.trim();
   if (!trimmed) return "";
   try {
     const msg = parseMessage(trimmed);
-    if ((msg as { type?: string }).type !== "message") {
-      return escapeIcuLiteral(trimmed);
-    }
+    if ((msg as { type?: string }).type !== "message") return null;
     return patternPartsToMf1(
       (msg as { pattern: unknown[] }).pattern,
       hashVars
     );
   } catch {
-    return escapeIcuLiteral(trimmed);
+    return null;
   }
 }
 
+/** Quoted text as the MF1 parser reads it, or a doubled apostrophe. */
+const MF1_QUOTED = /''|'[{}#](?:[^']|'')*'(?!')/g;
+
+/** Whether `body` is valid as the content of a case of the given MF1 type. */
+function isMf1CaseBody(body: string, type: "plural" | "select"): boolean {
+  // The parser reads a stray `{` as text; it is more likely a broken placeholder.
+  const unquoted = body.replace(MF1_QUOTED, "");
+  if (unquoted.split("{").length !== unquoted.split("}").length) return false;
+  try {
+    const tokens = parse(`{x, ${type}, other {${body}}}`);
+    const [wrapper] = tokens;
+    // A body like `x} few {y` closes the case early and still parses, but then
+    // it leaves extra tokens or cases behind.
+    return (
+      tokens.length === 1 &&
+      wrapper?.type === type &&
+      wrapper.cases.length === 1
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Doubles apostrophes that are plain text in this body but would start quoted
+ * text once another case follows, as in `l'{name}`. The text stays the same.
+ */
+function doubleLoneApostrophes(body: string): string {
+  return body.replace(
+    /''|'[{}#](?:[^']|'')*'(?!')|'(?=[{}#]|$)/g,
+    (match) => (match === "'" ? "''" : match)
+  );
+}
+
+/**
+ * Rewrites MF2 `{$name}` as MF1. Apostrophes don't quote in MF2, so the one in
+ * `l'{$name}` is kept as text; only an exact `'{$name}'` is left as MF1 quoting.
+ */
+function mf2VariablesToMf1(body: string, hashVars: Set<string>): string {
+  return body.replace(
+    /''|'\{\s*\$\w+\s*\}'(?!')|('?)\{\s*\$([A-Za-z_]\w*)\s*\}|'[{}#](?:[^']|'')*'(?!')/g,
+    (match, apostrophe?: string, name?: string) => {
+      if (!name) return match;
+      const placeholder = hashVars.has(name) ? "#" : `{${name}}`;
+      return (apostrophe ? "''" : "") + placeholder;
+    }
+  );
+}
+
+/** Rewrites MF2 `\{` and `\}` as MF1 quoted text. */
+function mf2EscapedBracesToMf1(body: string): string {
+  return body.replace(/(?:\\[{}])+/g, (match) =>
+    escapeIcuLiteral(match.replace(/\\/g, ""))
+  );
+}
+
+/**
+ * Converts a translated segment into an ICU MF1 case body. Valid MF1 is kept as
+ * written, so placeholders, formats and quoting survive. MF2-style `{$name}` and
+ * `\{` are also accepted. Returns null if the body can't be read either way.
+ */
+function importedBodyToMf1(body: string, hashVars: Set<string>): string | null {
+  // Quoting differs: `'#'` is only special inside a plural.
+  const type = hashVars.size > 0 ? "plural" : "select";
+  const mf1 = mf2VariablesToMf1(body.trim(), hashVars);
+  for (const candidate of [mf1, mf2EscapedBracesToMf1(mf1)]) {
+    const safe = doubleLoneApostrophes(candidate);
+    if (isMf1CaseBody(safe, type)) return safe;
+  }
+  return null;
+}
+
+/** Returns null if a part can't be expressed in MF1, so callers never lose it silently. */
 function patternPartsToMf1(
   pattern: unknown[],
   hashVars: Set<string>
-): string {
+): string | null {
   let out = "";
   for (const part of pattern) {
     if (typeof part === "string") {
       out += escapeIcuLiteral(part);
       continue;
     }
-    if (!part || typeof part !== "object") continue;
+    if (!part || typeof part !== "object") return null;
     const expr = part as {
       type?: string;
       arg?: { type?: string; name?: string };
@@ -106,14 +176,16 @@ function patternPartsToMf1(
       out += hashVars.has(name) ? "#" : `{${name}}`;
       continue;
     }
-    // Unsupported inline: drop rather than corrupt the ICU string.
+    return null;
   }
   return out;
 }
 
 /** Escape `{` / `}` in literal ICU text (leave `#` as-is for translators). */
 function escapeIcuLiteral(s: string): string {
-  return s.replace(/'/g, "''").replace(/([{}])/g, "'$1'");
+  // Quote neighboring braces together: inside quotes `''` is an apostrophe, so
+  // `}}` written as `'}''}'` would read as `}'}`.
+  return s.replace(/'/g, "''").replace(/[{}](?:['{}]*[{}])?/g, "'$&'");
 }
 
 type CaseTree = Map<string, CaseTree | string>;
@@ -145,8 +217,7 @@ function insertCase(
 function serializeCaseTree(
   tree: CaseTree,
   parsedSwitch: ParsedPgsSwitch,
-  depth: number,
-  hashVars: Set<string>
+  depth: number
 ): string | null {
   const item = parsedSwitch[depth];
   if (!item) return null;
@@ -156,13 +227,12 @@ function serializeCaseTree(
   for (const [key, child] of tree) {
     let content: string;
     if (typeof child === "string") {
-      content = segmentBodyToMf1(child, hashVars);
+      content = child;
     } else {
       const nested = serializeCaseTree(
         child,
         parsedSwitch,
-        depth + 1,
-        hashVars
+        depth + 1
       );
       if (nested == null) return null;
       content = nested;
@@ -196,8 +266,13 @@ export function pgsImportToMf1Message(
   for (const seg of segments) {
     const tokens = seg.caseAttr.trim().split(/\s+/).filter(Boolean);
     if (tokens.length !== n) return null;
-    if (!insertCase(tree, tokens, seg.body, 0)) return null;
+    let body = importedBodyToMf1(seg.body, hashVars);
+    if (body == null) {
+      onInvalid(seg);
+      body = escapeIcuLiteral(seg.body.trim());
+    }
+    if (!insertCase(tree, tokens, body, 0)) return null;
   }
 
-  return serializeCaseTree(tree, parsedSwitch, 0, hashVars);
+  return serializeCaseTree(tree, parsedSwitch, 0);
 }
