@@ -214,6 +214,40 @@ describe("Import command", () => {
   });
 
   describe("Edge cases", () => {
+    test("warns about an invalid MF1 segment and imports it as literal text (#81)", async () => {
+      const { xliffDir, translationsDir, projectsDir } = setupPackageWithI18nAndL10n(tmp);
+      writeFileSync(
+        join(xliffDir, "test.zh.xliff"),
+        '<xliff xmlns="urn:oasis:names:tc:xliff:document:2.2" xmlns:pgs="urn:oasis:names:tc:xliff:pgs:1.0" version="2.2" srcLang="en" trgLang="zh">' +
+          '<file id="f1" original="Example.json">' +
+          '<unit id="cart" name="cart" type="msg:MF1" pgs:switch="plural:n">' +
+          '<segment pgs:case="one"><source>x</source><target>{name}: #</target></segment>' +
+          '<segment pgs:case="other"><source>x</source><target>{user-name}: #</target></segment>' +
+          "</unit></file></xliff>"
+      );
+      copyFileSync(join(FIXTURES_PROJECTS, "test.ts"), join(projectsDir, "test.ts"));
+      writeFileSync(join(tmp, "tsconfig.json"), "{}");
+      vi.spyOn(ImportCmd.prototype, "log").mockImplementation(() => {});
+      const warnSpy = vi.spyOn(ImportCmd.prototype, "warn").mockImplementation((input) => input);
+
+      await ImportCmd.run([], CLI_ROOT);
+
+      expect(warnSpy.mock.calls).toEqual([
+        [
+          expect.stringMatching(
+            /test\.zh\.xliff: Message 'cart', case 'other': not valid MF1, imported as literal text: \{user-name\}: #$/
+          ),
+        ],
+      ]);
+      const content = JSON.parse(
+        readFileSync(join(translationsDir, "test", "zh", "Example.json"), "utf-8")
+      );
+      expect(content.messages[0].value).toBe(
+        "{n, plural, one {{name}: #} other {'{'user-name'}': #}}"
+      );
+      vi.restoreAllMocks();
+    });
+
     test("no XLIFF files found exits with message", async () => {
       setupPackageWithI18nAndL10n(tmp);
       const logSpy = vi.spyOn(ImportCmd.prototype, "log").mockImplementation(() => {});

@@ -135,6 +135,35 @@ describe("format XLIFF integration", () => {
     expect(byKey.hello!.value).toContain("Hello");
   });
 
+  test("export→import round-trip keeps placeholders in MF1 plurals and selects (#81)", () => {
+    const project = createProject("mf1App", { format: "MF1" });
+    const values: Record<string, string> = {
+      cart: "{count, plural, one {{name} has # item} other {{name} has # items}}",
+      bag: "{g, select, male {{name} left his bag} other {{name} left their bag}}",
+      quotes: "{count, plural, one {it''s l''{name}} other {they''re l''{name}}}",
+    };
+    const resource = MsgResource.create(
+      {
+        title: "Strings",
+        attributes: { lang: "en", dir: "ltr", dnt: false },
+        messages: Object.entries(values).map(([key, value]) => ({ key, value })),
+      },
+      project
+    );
+    const exported = serializeResourceGroupsToXliff([
+      { project: "mf1App", resources: [resource] },
+    ])[0]!.xliff;
+    const parsed = parseXliff20(toBilingualXliff(exported, "zh")) as Record<string, unknown>;
+    const root = parsed.xliff as Record<string, unknown>;
+    const file = (Array.isArray(root.file) ? root.file[0] : root.file) as Record<string, unknown>;
+
+    const imported = extractResourceFromXliffFile(file, "zh", project, ["zh"])!;
+
+    for (const [key, value] of Object.entries(values)) {
+      expect(imported.get(key)?.value).toBe(value);
+    }
+  });
+
   test("export→import round-trip keeps significant whitespace (#62)", () => {
     const project = createProject("wsApp");
     const values: Record<string, string> = {
