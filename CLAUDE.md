@@ -30,7 +30,8 @@ The `/implement-github-issue <n>` skill walks through that workflow.
 ## Non-negotiables
 
 - **Approval gates:** phases marked **[approval]** in `project/process.md` end
-  your turn. Wait for explicit approval before continuing.
+  your turn. Wait for explicit approval before continuing. The only exception
+  is "Phases with no changes" in that file.
 - **TDD:** write failing tests first; don't weaken tests to force a pass.
 - **Definition of done:** tests, type-check, build, and coverage (> 90%, or no
   regression vs `main` while `main` is below target; see `project/rules.md`)

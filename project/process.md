@@ -43,6 +43,19 @@ Phases below marked **[approval]** require waiting for explicit user approval
 before proceeding. Other checkpoints are for sharing progress; use judgment and
 keep momentum on the lightweight track.
 
+**Phases with no changes.** Phases 5 to 8 may continue into the next phase
+without waiting for approval when all of these are true:
+
+- The user approved entering the phase, or this rule allowed it.
+- The phase's work was done and changed no files.
+- The checks relevant to the phase pass, and CI is green.
+- There is nothing for the user to decide: no open question, contested choice,
+  or finding that affects the design or scope.
+
+Say that the phase changed nothing and what was checked, then start the next
+phase in the same turn. Stop at the next phase that changes something. This
+never applies to phases 1 to 4, and the user can ask for every approval.
+
 ### 1. Review and verify the GitHub issue.
 1. Review the GitHub issue indicated by number by the user.
 2. Summarize the issue in 250 words or less.
