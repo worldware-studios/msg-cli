@@ -62,6 +62,10 @@ that phase pass.
   `node_modules`, run `npm run coverage` there, then `git worktree remove`).
   Do not use `git stash` or revert only the source: the branch's new tests
   stay behind and skew the baseline.
+- **Use a unique temp folder per test.** Create it with
+  `mkdtempSync(join(tmpdir(), "msg-…-"))` and remove it after the test. Don't
+  build the name from the time or a random number: tests that share a path can
+  delete each other's files, or load another test's module from Node's cache.
 - **Resolve symlinks in expected paths.** When code under test derives a path
   from `process.cwd()`, build the expected value from `realpathSync(...)`, not
   from `tmpdir()` directly. On macOS `/var` is a symlink to `/private/var`, so

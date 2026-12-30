@@ -59,6 +59,7 @@ The full detail is in `project/process.md`; do not skip reading it. The phases:
 - **Respect approval gates.** Phases marked **[approval]** require explicit user
   approval before you proceed. At each gate, present your results and end
   your turn. Do not ask for approval and then keep going in the same turn.
+  The only exception is "Phases with no changes" in `project/process.md`.
 - **Honor the Definition of done.** Before requesting approval to advance a
   phase, run the relevant checks from `project/rules.md`: `npm test`,
   `npm run typecheck`, `npm run build`, and `npm run coverage` (target > 90%;
