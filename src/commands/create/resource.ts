@@ -119,6 +119,7 @@ export default class CreateResource extends Command {
       projectName: projectName.trim(),
       sourceLocale: projectData.sourceLocale,
       dir: projectData.dir,
+      format: projectData.format,
       isEsm: pkgInfo.isEsm || pkgInfo.useTypeScript,
     });
 

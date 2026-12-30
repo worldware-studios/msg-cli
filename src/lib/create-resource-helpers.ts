@@ -2,7 +2,9 @@ import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { createRequire } from "module";
 import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
+import { MSG_DEFAULT_FORMAT } from "@worldware/msg";
 import { loadPackageJsonForMsg } from "./init-helpers.js";
+import type { MsgFormat } from "./msg-format.js";
 
 /**
  * Dynamically import a module from a file URL.
@@ -42,9 +44,19 @@ export interface PackageJsonForCreateResource {
   useTypeScript: boolean;
 }
 
-/** Minimal type for MsgProject-like data we read to get sourceLocale and dir. */
+/** Minimal type for MsgProject-like data we read to get sourceLocale, dir and format. */
 export interface MsgProjectForResource {
+  project?: { format?: MsgFormat };
+  /** Resolved format getter on MsgProject instances. */
+  format?: MsgFormat;
   locales?: { sourceLocale?: string };
+}
+
+/** What create-resource needs to know about the project. */
+export interface ProjectInfoForResource {
+  sourceLocale: string;
+  dir: "ltr" | "rtl";
+  format: MsgFormat;
 }
 
 /**
@@ -83,7 +95,7 @@ function dirFromSourceLocale(sourceLocale: string): "ltr" | "rtl" {
 export async function importMsgProjectForResource(
   projectsDir: string,
   projectName: string
-): Promise<{ sourceLocale: string; dir: "ltr" | "rtl" } | undefined> {
+): Promise<ProjectInfoForResource | undefined> {
   const basePath = join(projectsDir, projectName);
   const exts = [".ts", ".js"];
   for (const ext of exts) {
@@ -102,6 +114,7 @@ export async function importMsgProjectForResource(
         return {
           sourceLocale,
           dir: dirFromSourceLocale(sourceLocale),
+          format: MSG_DEFAULT_FORMAT,
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -137,6 +150,7 @@ export function generateMsgResourceContent(params: {
   projectName: string;
   sourceLocale: string;
   dir: "ltr" | "rtl";
+  format: MsgFormat;
   isEsm: boolean;
 }): string {
   const { title, projectName, sourceLocale, dir, isEsm } = params;
