@@ -162,8 +162,9 @@ export function generateMsgResourceContent(params: {
   const langStr = `'${escapeSingleQuoted(sourceLocale)}'`;
   const dirStr = `'${dir}'`;
   const resourceNote = `This is the ${escapeSingleQuoted(title)} resource.`;
-  // In MF2 a variable needs `$`; `{name}` would be literal text.
-  const nameParam = format === "MF2" ? "{$name}" : "{name}";
+  // In MF2 a variable needs `$`; `{name}` would be literal text. Project files
+  // aren't validated, and @worldware/msg treats unrecognized formats as MF2.
+  const nameParam = format === "MF1" || format === "NONE" ? "{name}" : "{$name}";
   const projectImport = `#i18n/projects/${escapeSingleQuoted(projectName)}.js`;
 
   const createWithMessages = `MsgResource.create({

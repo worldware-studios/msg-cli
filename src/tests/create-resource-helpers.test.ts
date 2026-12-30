@@ -186,6 +186,26 @@ describe("create-resource-helpers", () => {
       expect(result?.format).toBe(MSG_DEFAULT_FORMAT);
     });
 
+    // @worldware/msg formats any unrecognized value as MF2.
+    test.each(["mf2", "mf1", "bogus"])(
+      "sample uses MF2 syntax when the project format is unrecognized (%s)",
+      async (format) => {
+        writeFileSync(
+          join(tmp, "myProject.js"),
+          `module.exports = { project: { format: '${format}' }, locales: { sourceLocale: 'en' } };`
+        );
+        const project = await importMsgProjectForResource(tmp, "myProject");
+        if (!project) throw new Error("project not found");
+        const content = generateMsgResourceContent({
+          title: "Messages",
+          projectName: "myProject",
+          isEsm: true,
+          ...project,
+        });
+        expect(content).toContain("value: 'Hi, {$name}'");
+      }
+    );
+
     test("throws when project file throws on import", async () => {
       writeFileSync(join(tmp, "broken.js"), "throw new Error('bad');");
       await expect(
