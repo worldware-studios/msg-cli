@@ -55,6 +55,18 @@ describe.each([
     rmSync(tmp, { recursive: true, force: true });
   });
 
+  function formatSample(): unknown {
+    writeFileSync(join(tmp, "format-sample.mjs"), FORMAT_SAMPLE);
+    const output = execFileSync(process.execPath, ["format-sample.mjs"], {
+      cwd: tmp,
+      encoding: "utf-8",
+      // Capture stderr: the loader's missing-translation warning is expected,
+      // and if Node fails, the thrown error includes it.
+      stdio: "pipe",
+    });
+    return JSON.parse(output);
+  }
+
   test.each([
     { name: "default", flags: [], param: "{$name}", en: "Hi, Ada", fr: "Salut, Ada" },
     { name: "MF1", flags: ["--format", "MF1"], param: "{name}", en: "Hi, Ada", fr: "Salut, Ada" },
@@ -74,11 +86,18 @@ describe.each([
     );
     await ImportCmd.run([], CLI_ROOT);
 
-    writeFileSync(join(tmp, "format-sample.mjs"), FORMAT_SAMPLE);
-    const output = execFileSync(process.execPath, ["format-sample.mjs"], {
-      cwd: tmp,
-      encoding: "utf-8",
-    });
-    expect(JSON.parse(output)).toEqual([en, fr]);
+    expect(formatSample()).toEqual([en, fr]);
+  });
+
+  test("project that inherits MF1 through --extend: sample formats as 'Hi, Ada'", async () => {
+    setupInitializedApp(tmp, isEsm);
+    await CreateProject.run(["Base", "en", "fr", "--format", "MF1"], CLI_ROOT);
+    await CreateProject.run(["Main", "en", "fr", "--extend", "Base"], CLI_ROOT);
+    await CreateResource.run(["Main", "Messages"], CLI_ROOT);
+
+    const resourcePath = join(tmp, "i18n", "resources", "Messages.msg.js");
+    expect(readFileSync(resourcePath, "utf-8")).toContain("value: 'Hi, {name}'");
+    // Nothing is translated yet, so French falls back to the English text.
+    expect(formatSample()).toEqual(["Hi, Ada", "Hi, Ada"]);
   });
 });
