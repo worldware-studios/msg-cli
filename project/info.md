@@ -81,10 +81,12 @@ Note: there is currently no `lint` npm script. User-facing docs also live in
 
 ## Continuous integration
 
-- **`.github/workflows/ci.yml` (CI):** runs on pull requests and pushes to
-  `main`. Checks out the repo, sets up Node from `.nvmrc`, then runs
-  `npm ci`, `npm run typecheck`, `npm run coverage` (tests plus coverage
-  thresholds), and `npm run build`. PRs must be green here before review.
+- **`.github/workflows/ci.yml` (CI):** runs on pull requests to `main`, except
+  those that change only Markdown, `project/` or `.claude/` files. A new push
+  cancels the run of the previous commit. Checks out the repo, sets up Node
+  from `.nvmrc`, then runs `npm ci`, `npm run typecheck`, `npm run coverage`
+  (tests plus coverage thresholds), and `npm run build`. PRs that run it must
+  be green here before review.
 - **Waiting on CI for the latest push:** right after a push,
   `gh pr checks --watch` can still report the previous commit's run. Wait on
   the run whose `headSha` matches `git rev-parse HEAD` instead:

@@ -1,13 +1,22 @@
-# Runs the Definition-of-done checks on pull requests and pushes to main
-# so every PR has green CI (tests, type-check, and build) before review.
+# Runs the Definition-of-done checks on pull requests so every PR has green CI
+# (tests, type-check, and build) before review. A new push cancels the run of
+# the previous commit. PRs that change only docs are skipped. Merges to main
+# are checked by the verify job in verify-and-release.yml.
 
 name: CI
 
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+    # If a status check becomes required on main, a skipped run blocks the merge.
+    paths-ignore:
+      - '**/*.md'
+      - 'project/**'
+      - '.claude/**'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
