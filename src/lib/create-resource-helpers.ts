@@ -2,9 +2,8 @@ import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { createRequire } from "module";
 import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
-import { MSG_DEFAULT_FORMAT } from "@worldware/msg";
 import { loadPackageJsonForMsg } from "./init-helpers.js";
-import type { MsgFormat } from "./msg-format.js";
+import { resolveMessageFormat, type MsgFormat } from "./msg-format.js";
 
 /**
  * Dynamically import a module from a file URL.
@@ -87,10 +86,10 @@ function dirFromSourceLocale(sourceLocale: string): "ltr" | "rtl" {
 }
 
 /**
- * Imports the MsgProject module and returns sourceLocale and dir (ltr/rtl).
+ * Imports the MsgProject module and returns sourceLocale, dir (ltr/rtl) and format.
  * @param projectsDir - Absolute path to i18n/projects
  * @param projectName - Name of the project file (without extension)
- * @returns Object with sourceLocale and dir, or undefined if project not found
+ * @returns Object with sourceLocale, dir and format, or undefined if project not found
  */
 export async function importMsgProjectForResource(
   projectsDir: string,
@@ -114,7 +113,11 @@ export async function importMsgProjectForResource(
         return {
           sourceLocale,
           dir: dirFromSourceLocale(sourceLocale),
-          format: MSG_DEFAULT_FORMAT,
+          format: resolveMessageFormat(
+            undefined,
+            undefined,
+            data.project?.format ?? data.format
+          ),
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -142,7 +145,8 @@ function escapeSingleQuoted(value: string): string {
  * `.msg.js` files. Exports `resource` plus an async `getMessages` loader that
  * calls `resource.getTranslation(getLang())`.
  * Project import uses the `#i18n/projects/<name>.js` alias from `msg init`.
- * @param params - Title, projectName, sourceLocale, dir, and isEsm
+ * The sample parameter uses the syntax of the project format.
+ * @param params - Title, projectName, sourceLocale, dir, format, and isEsm
  * @returns The generated file content
  */
 export function generateMsgResourceContent(params: {
@@ -153,11 +157,13 @@ export function generateMsgResourceContent(params: {
   format: MsgFormat;
   isEsm: boolean;
 }): string {
-  const { title, projectName, sourceLocale, dir, isEsm } = params;
+  const { title, projectName, sourceLocale, dir, format, isEsm } = params;
   const titleStr = `'${escapeSingleQuoted(title)}'`;
   const langStr = `'${escapeSingleQuoted(sourceLocale)}'`;
   const dirStr = `'${dir}'`;
   const resourceNote = `This is the ${escapeSingleQuoted(title)} resource.`;
+  // In MF2 a variable needs `$`; `{name}` would be literal text.
+  const nameParam = format === "MF2" ? "{$name}" : "{name}";
   const projectImport = `#i18n/projects/${escapeSingleQuoted(projectName)}.js`;
 
   const createWithMessages = `MsgResource.create({
@@ -183,11 +189,11 @@ export function generateMsgResourceContent(params: {
       },
       {
         key: 'sampleKey2',
-        value: 'Hi, {name}',
+        value: 'Hi, ${nameParam}',
         attributes: { dnt: true },
         notes: [
           { type: 'DESCRIPTION', content: 'This is the second message.' },
-          { type: 'PARAMETERS', content: 'The {name} parameter holds the user name.' }
+          { type: 'PARAMETERS', content: 'The ${nameParam} parameter holds the user name.' }
         ]
       }
     ])
