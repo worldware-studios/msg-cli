@@ -168,9 +168,10 @@ msg create resource myProject messages --edit
 - Sets `lang` from the project's `sourceLocale` and `dir` to `rtl` for Arabic/Hebrew, `ltr` otherwise.
 - Exports a named `resource` plus an async `getMessages()` helper that returns `resource.getTranslation(getLang())`, so the resource can be pre-translated for the runtime locale.
 - Declares sample messages in `MsgResource.create({ messages })`, wrapped in a JSDoc const assertion (`/** @type {const} */ (…)`, the `.js` form of `as const`), so TypeScript and editors infer the resource's message keys. Validates that the generated file is importable.
+- Writes the sample parameter in the syntax of the project's format: `{$name}` for `MF2` (the default), `{name}` for `MF1` and `NONE`. `NONE` messages aren't formatted, so the parameter stays as written.
 - Errors if i18n/projects or i18n/resources does not exist, the project is not found, or the resource file already exists (unless `--force`).
 
-**Generated file (ESM excerpt):**
+**Generated file (ESM excerpt, `MF2` project):**
 
 ```javascript
 import { MsgResource, getLang } from '@worldware/msg';
@@ -180,7 +181,7 @@ export const resource = MsgResource.create({
   /* title, attributes, notes */
   messages: /** @type {const} */ ([
     { key: 'sampleKey', value: 'Sample value.', notes: [/* … */] },
-    { key: 'sampleKey2', value: 'Hi, {name}', attributes: { dnt: true }, notes: [/* … */] }
+    { key: 'sampleKey2', value: 'Hi, {$name}', attributes: { dnt: true }, notes: [/* … */] }
   ])
 }, project);
 

@@ -2,7 +2,7 @@
 
 The `create resource` command creates a `MsgResource` file in the `resources` subdirectory of the `i18n` created by the `init` command. Running the `init` command is a prerequisite to running the `create resource` command. An `MsgResource` file is a JavaScript file that exports a `MsgResource` instance (and a `getMessages` loader). These files have `.msg.` right before the `.js` extension, and are named after the resource `title`. For example, `messages.msg.js`. The command always writes a `.js` file, even when the surrounding project uses TypeScript.
 
-The generated file uses the `projectName` and `title` arguments, imports the project via the `#i18n/projects/<projectName>.js` alias (configured by `msg init`), and scaffolds sample messages plus an async `getMessages()` helper that calls `resource.getTranslation(getLang())` so callers can load a pre-translated resource for the runtime locale. An ESM example:
+The generated file uses the `projectName` and `title` arguments, imports the project via the `#i18n/projects/<projectName>.js` alias (configured by `msg init`), and scaffolds sample messages plus an async `getMessages()` helper that calls `resource.getTranslation(getLang())` so callers can load a pre-translated resource for the runtime locale. An ESM example, for an `MF2` project:
 
 ```javascript
 /** ESM module **/
@@ -35,11 +35,11 @@ export const resource = MsgResource.create({
       },
       {
         key: 'sampleKey2',
-        value: 'Hi, {name}',
+        value: 'Hi, {$name}',
         attributes: { dnt: true },
         notes: [
           { type: 'DESCRIPTION', content: 'This is the second message.' },
-          { type: 'PARAMETERS', content: 'The {name} parameter holds the user name.' }
+          { type: 'PARAMETERS', content: 'The {$name} parameter holds the user name.' }
         ]
       }
     ])
@@ -64,6 +64,8 @@ CommonJS projects get the same structure with `require` / `module.exports = { re
 
 The sample messages are passed to `MsgResource.create()` inside a JSDoc const assertion (`/** @type {const} */ (…)`) rather than added with `.add()`. Generated files are always `.js`, where `as const` is a syntax error; the JSDoc form is understood by TypeScript and editors. With `@worldware/msg` 0.13+ this makes `resource` a `MsgResource<'sampleKey' | 'sampleKey2'>`, so unknown keys are compile errors under `checkJs` or in TypeScript consumers. `.add()` still works, but keys added that way are untyped. The CJS template uses the same form for consistency, though CommonJS consumers get no type benefit.
 
+The parameter in `sampleKey2`, and in its `PARAMETERS` note, is written in the syntax of the project's `format`: `{name}` for `MF1` and `NONE`, and `{$name}` for `MF2`. A project with no `format`, or an unrecognized one, gets `{$name}`, because `@worldware/msg` treats both as `MF2`.
+
 The terms in angle brackets `<>` above are variables to be replaced with the actual values. If the sourceLocale uses `ar` or `he` as the language subtag, set `dir` to `'rtl'`. Otherwise, it should be set to `'ltr'` by default.
 
 Which module format is used depends on the surrounding project (`package.json` `"type": "module"` or TypeScript → ESM; otherwise CJS).
@@ -73,7 +75,7 @@ The general order of operations for the command happy path should be as follows:
 1. Parse the command and arguments
 2. Locate the i18n directory and identify the module type from `package.json`
 3. Import the project file associated with the `projectName` argument from the `i18n/projects` directory. 
-4. Retrieve the sourceLocale from the project `locales` settings.
+4. Retrieve the sourceLocale from the project `locales` settings, and the project's message format.
 5. Create a template string based on the code above that inserts the necessary variable values.
 6. Write the string to file in the `i18n/resources` directory, using the pattern: `<title>.msg.js`
 
@@ -104,6 +106,7 @@ The general order of operations for the command happy path should be as follows:
 - It `imports the package.json file and gets the module type` in order to `determine what module type to use for the generated file`
 - It `retrieves the sourceLocale from the MsgProject instance` in order to `set the language on the MsgResource file`
 - It `tries to calculate the base direction (dir) based on the language subtag` in order to `set the direction on the MsgResource file`
+- It `retrieves the format from the MsgProject instance` in order to `write the sample parameter in the right syntax`
 - It `creates a template string for a MsgResource file with sample messages declared in `create({ messages })` under a JSDoc const assertion, and getMessages` in order to `produce the content for the MsgResource file`
 - It `determines the module type of the surrounding project` in order to `produce the correct export syntax for the generated content`
 - It `writes the generated content to a file named <title>.msg.js` in order to `persist the MsgResource`
@@ -121,6 +124,7 @@ The general order of operations for the command happy path should be as follows:
 - It `must` import the project via `#i18n/projects/<projectName>.js`.
 - It `must` export a named `resource` and an async `getMessages()` loader.
 - It `must` declare sample messages in `MsgResource.create({ messages })` wrapped in `/** @type {const} */ (…)` so message keys are inferred (ESM and CJS).
+- It `must` write the sample parameter in the syntax of the project's `format`.
 - It `should` error if the `i18n/projects` or `i18n/resources` directories do not exist and prompt to run the `init` command.
 - It `should` error if the `projectName` or `title` arguments are not provided.
 - It `should` provide an option to open the MsgResource file after it is created.
@@ -204,7 +208,7 @@ The general order of operations for the command happy path should be as follows:
 | Operation   | Notes   |
 | ----------- | ------- |
 | `readPackageJson` | Used to get i18n directory and module type |
-| `importMsgProject` | Used to retrieve sourceLocale and calculate dir |
+| `importMsgProject` | Used to retrieve sourceLocale and format, and calculate dir |
 | `writeMsgResourceFile` | Used to write generated content to file |
 
 
@@ -282,6 +286,11 @@ The general order of operations for the command happy path should be as follows:
   - When: User runs `create resource myProject messages`
   - Then: The generated MsgResource file includes `dir: 'ltr'` in `attributes`.
 
+- _[Sample parameter matches the project format]_
+  - Given: A project with `init` run and a project file whose `format` is `MF1`, `MF2` or `NONE`, set directly or inherited with `create project --extend`
+  - When: User runs `create resource myProject messages`
+  - Then: The sample is `Hi, {name}` for `MF1` and `NONE`, or `Hi, {$name}` for `MF2`. In `MF1` and `MF2` projects, formatting it with `{ name: 'Ada' }` gives "Hi, Ada".
+
 - _[Create resource with --edit opens file after creation]_
   - Given: A project with `init` run and a project file in `i18n/projects`
   - When: User runs `create resource myProject messages --edit`
@@ -308,6 +317,11 @@ The general order of operations for the command happy path should be as follows:
   - Given: `i18n/projects/app.js` and `i18n/projects/other.js` exist
   - When: User runs `create resource app dashboard`
   - Then: The generated file imports from `#i18n/projects/app.js` and no ambiguity error occurs.
+
+- _[Project has no format, or an unrecognized one]_
+  - Given: A project file with no `format`, or with a value such as `mf2`
+  - When: User runs `create resource myProject messages`
+  - Then: The sample is `Hi, {$name}`, because `@worldware/msg` treats the project as `MF2`.
 
 - _[Source locale with compound tag still drives RTL]_
   - Given: A project file with `locales.sourceLocale` set to `ar-SA` or `he-IL`
