@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
@@ -95,8 +95,9 @@ describe("create-resource-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cr-import-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      // Must be unique per test: a reused path returns the previous test's
+      // project file from Node's module cache.
+      tmp = mkdtempSync(join(tmpdir(), "msg-cr-import-"));
     });
 
     afterEach(() => {
