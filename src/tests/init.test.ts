@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
@@ -52,8 +52,7 @@ describe("Init command", () => {
   let origCwd: string;
 
   beforeEach(() => {
-    tmp = join(tmpdir(), `msg-init-cmd-${Date.now()}`);
-    mkdirSync(tmp, { recursive: true });
+    tmp = mkdtempSync(join(tmpdir(), "msg-init-cmd-"));
     origCwd = process.cwd();
     process.chdir(tmp);
   });

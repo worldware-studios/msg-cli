@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
@@ -20,8 +20,7 @@ describe("create-resource-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cr-helpers-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cr-helpers-"));
     });
 
     afterEach(() => {
@@ -423,8 +422,7 @@ describe("create-resource-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cr-write-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cr-write-"));
     });
 
     afterEach(() => {
@@ -451,8 +449,7 @@ describe("create-resource-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cr-dynamic-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cr-dynamic-"));
     });
 
     afterEach(() => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
@@ -89,8 +89,7 @@ describe("create-project-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cp-helpers-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cp-helpers-"));
     });
 
     afterEach(() => {
@@ -135,8 +134,7 @@ describe("create-project-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cp-write-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cp-write-"));
     });
 
     afterEach(() => {
@@ -155,8 +153,7 @@ describe("create-project-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-cp-import-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-cp-import-"));
     });
 
     afterEach(() => {

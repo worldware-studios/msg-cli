@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -42,8 +43,7 @@ describe("CreateProject command", () => {
   let origCwd: string;
 
   beforeEach(() => {
-    tmp = join(tmpdir(), `msg-create-project-${Date.now()}`);
-    mkdirSync(tmp, { recursive: true });
+    tmp = mkdtempSync(join(tmpdir(), "msg-create-project-"));
     origCwd = process.cwd();
     process.chdir(tmp);
     // Symlink node_modules so generated project files can resolve @worldware/msg when imported

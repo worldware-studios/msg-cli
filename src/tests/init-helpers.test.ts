@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { dirname } from "path";
@@ -44,38 +44,45 @@ describe("init-helpers", () => {
     });
 
     test("throws on invalid JSON", () => {
-      const badPath = join(tmpdir(), `msg-init-test-bad-${Date.now()}.json`);
+      const dir = mkdtempSync(join(tmpdir(), "msg-init-test-bad-"));
+      const badPath = join(dir, "package.json");
       writeFileSync(badPath, "{ invalid");
       try {
         expect(() => readPackageJson(badPath)).toThrow(/Invalid package\.json/);
       } finally {
-        rmSync(badPath, { force: true });
+        rmSync(dir, { recursive: true, force: true });
       }
     });
 
     test("throws when JSON is null (not an object)", () => {
-      const badPath = join(tmpdir(), `msg-init-test-null-${Date.now()}.json`);
+      const dir = mkdtempSync(join(tmpdir(), "msg-init-test-null-"));
+      const badPath = join(dir, "package.json");
       writeFileSync(badPath, "null");
       try {
         expect(() => readPackageJson(badPath)).toThrow("package.json must be a JSON object");
       } finally {
-        rmSync(badPath, { force: true });
+        rmSync(dir, { recursive: true, force: true });
       }
     });
 
     test("throws when JSON is array (not an object)", () => {
-      const badPath = join(tmpdir(), `msg-init-test-array-${Date.now()}.json`);
+      const dir = mkdtempSync(join(tmpdir(), "msg-init-test-array-"));
+      const badPath = join(dir, "package.json");
       writeFileSync(badPath, "[]");
       try {
         expect(() => readPackageJson(badPath)).toThrow("package.json must be a JSON object");
       } finally {
-        rmSync(badPath, { force: true });
+        rmSync(dir, { recursive: true, force: true });
       }
     });
 
     test("rethrows when file cannot be read (e.g. not found)", () => {
-      const nonexistent = join(tmpdir(), `msg-init-nonexistent-${Date.now()}`, "package.json");
-      expect(() => readPackageJson(nonexistent)).toThrow();
+      const dir = mkdtempSync(join(tmpdir(), "msg-init-nonexistent-"));
+      try {
+        expect(() => readPackageJson(join(dir, "package.json"))).toThrow();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
   });
 
@@ -83,8 +90,7 @@ describe("init-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-init-loadpkg-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-init-loadpkg-"));
     });
 
     afterEach(() => {
@@ -193,8 +199,7 @@ describe("init-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-init-dirs-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-init-dirs-"));
     });
 
     afterEach(() => {
@@ -283,8 +288,7 @@ describe("init-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-init-check-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-init-check-"));
     });
 
     afterEach(() => {
@@ -319,8 +323,7 @@ describe("init-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-init-tsconfig-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-init-tsconfig-"));
     });
 
     afterEach(() => {
@@ -373,8 +376,7 @@ describe("init-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-init-write-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-init-write-"));
     });
 
     afterEach(() => {

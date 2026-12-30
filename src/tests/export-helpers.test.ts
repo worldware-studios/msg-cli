@@ -92,8 +92,7 @@ describe("export-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-export-find-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-export-find-"));
     });
 
     afterEach(() => {
@@ -175,8 +174,7 @@ describe("export-helpers", () => {
     });
 
     test("imports MsgResource from named resource export (create resource shape)", async () => {
-      const tmp = join(tmpdir(), `msg-named-resource-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      const tmp = mkdtempSync(join(tmpdir(), "msg-named-resource-"));
       const cliRoot = join(__dirname, "..", "..");
       try {
         const { symlinkSync } = await import("fs");
@@ -624,8 +622,7 @@ one {{One item}}
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-export-write-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-export-write-"));
     });
 
     afterEach(() => {

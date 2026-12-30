@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -53,8 +54,7 @@ describe("Export command", () => {
   let origCwd: string;
 
   beforeEach(() => {
-    tmp = join(tmpdir(), `msg-export-cmd-${Date.now()}`);
-    mkdirSync(tmp, { recursive: true });
+    tmp = mkdtempSync(join(tmpdir(), "msg-export-cmd-"));
     origCwd = process.cwd();
     process.chdir(tmp);
     try {

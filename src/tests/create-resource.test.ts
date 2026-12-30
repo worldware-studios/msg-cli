@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -71,8 +72,7 @@ describe("CreateResource command", () => {
   let origCwd: string;
 
   beforeEach(() => {
-    tmp = join(tmpdir(), `msg-create-resource-${Date.now()}`);
-    mkdirSync(tmp, { recursive: true });
+    tmp = mkdtempSync(join(tmpdir(), "msg-create-resource-"));
     origCwd = process.cwd();
     process.chdir(tmp);
     // Symlink node_modules so generated resource files can resolve @worldware/msg

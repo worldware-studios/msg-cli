@@ -73,8 +73,7 @@ describe("import-helpers", () => {
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-import-find-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-import-find-"));
     });
 
     afterEach(() => {
@@ -196,8 +195,7 @@ describe("import-helpers", () => {
       });
     }
     beforeEach(() => {
-      dir = join(tmpdir(), `msg-lang-filter-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-      mkdirSync(dir, { recursive: true });
+      dir = mkdtempSync(join(tmpdir(), "msg-lang-filter-"));
     });
     afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -1236,8 +1234,7 @@ one {{一}}
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-import-process-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-import-process-"));
       mkdirSync(join(tmp, "xliff"), { recursive: true });
       mkdirSync(join(tmp, "projects"), { recursive: true });
       writeFileSync(
@@ -1493,8 +1490,7 @@ one {{一}}
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-import-proj-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-import-proj-"));
     });
 
     afterEach(() => {
@@ -1530,8 +1526,7 @@ one {{一}}
     let tmp: string;
 
     beforeEach(() => {
-      tmp = join(tmpdir(), `msg-import-write-${Date.now()}`);
-      mkdirSync(tmp, { recursive: true });
+      tmp = mkdtempSync(join(tmpdir(), "msg-import-write-"));
     });
 
     afterEach(() => {
