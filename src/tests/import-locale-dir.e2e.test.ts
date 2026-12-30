@@ -58,7 +58,7 @@ describe("import locale from l10n/xliff directories end to end (#49)", () => {
       join(root, "l10n", "xliff", "fr", "Main.xliff"),
       translateXliff(xliff, {
         "Sample value.": "Valeur d’exemple.",
-        "Hi, {name}": "Salut, {name}",
+        "Hi, {$name}": "Salut, {$name}",
       })
     );
   });
@@ -89,7 +89,7 @@ describe("import locale from l10n/xliff directories end to end (#49)", () => {
     );
     expect(readFrenchMessages()).toMatchObject({
       sampleKey: "Valeur d’exemple.",
-      sampleKey2: "Salut, {name}",
+      sampleKey2: "Salut, {$name}",
     });
     expect(existsSync(join(root, "l10n", "translations", "Main", "tmp"))).toBe(false);
   });

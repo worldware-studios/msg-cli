@@ -4,6 +4,7 @@ import { join, dirname } from "path";
 import { tmpdir } from "os";
 import { fileURLToPath } from "url";
 import { pathToFileURL } from "url";
+import { MSG_DEFAULT_FORMAT } from "@worldware/msg";
 import {
   dynamicImportFromUrl,
   readPackageJsonForCreateResource,
@@ -110,7 +111,7 @@ describe("create-resource-helpers", () => {
     test("reads sourceLocale from a project module with named exports only", async () => {
       writeFileSync(join(tmp, "named.ts"), "export const locales = { sourceLocale: 'he' };");
       const result = await importMsgProjectForResource(tmp, "named");
-      expect(result).toEqual({ sourceLocale: "he", dir: "rtl" });
+      expect(result).toEqual({ sourceLocale: "he", dir: "rtl", format: "MF2" });
     });
 
     test("returns sourceLocale and dir ltr for en locale", async () => {
@@ -119,7 +120,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'en' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "en", dir: "ltr" });
+      expect(result).toEqual({ sourceLocale: "en", dir: "ltr", format: "MF2" });
     });
 
     test("returns dir rtl for ar sourceLocale", async () => {
@@ -128,7 +129,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'ar' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "ar", dir: "rtl" });
+      expect(result).toEqual({ sourceLocale: "ar", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for ar-SA sourceLocale", async () => {
@@ -137,7 +138,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'ar-SA' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "ar-SA", dir: "rtl" });
+      expect(result).toEqual({ sourceLocale: "ar-SA", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for he sourceLocale", async () => {
@@ -146,7 +147,7 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'he' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "he", dir: "rtl" });
+      expect(result).toEqual({ sourceLocale: "he", dir: "rtl", format: "MF2" });
     });
 
     test("returns dir rtl for he-IL sourceLocale", async () => {
@@ -155,7 +156,34 @@ describe("create-resource-helpers", () => {
         "module.exports = { locales: { sourceLocale: 'he-IL' } };"
       );
       const result = await importMsgProjectForResource(tmp, "myProject");
-      expect(result).toEqual({ sourceLocale: "he-IL", dir: "rtl" });
+      expect(result).toEqual({ sourceLocale: "he-IL", dir: "rtl", format: "MF2" });
+    });
+
+    test("returns the format set in the project data", async () => {
+      writeFileSync(
+        join(tmp, "myProject.js"),
+        "module.exports = { project: { format: 'MF1' }, locales: { sourceLocale: 'en' } };"
+      );
+      const result = await importMsgProjectForResource(tmp, "myProject");
+      expect(result?.format).toBe("MF1");
+    });
+
+    test("falls back to the project's format getter", async () => {
+      writeFileSync(
+        join(tmp, "myProject.js"),
+        "module.exports = { get format() { return 'NONE'; }, locales: { sourceLocale: 'en' } };"
+      );
+      const result = await importMsgProjectForResource(tmp, "myProject");
+      expect(result?.format).toBe("NONE");
+    });
+
+    test("uses the library default when the project has no format", async () => {
+      writeFileSync(
+        join(tmp, "myProject.js"),
+        "module.exports = { project: { name: 'myProject' }, locales: { sourceLocale: 'en' } };"
+      );
+      const result = await importMsgProjectForResource(tmp, "myProject");
+      expect(result?.format).toBe(MSG_DEFAULT_FORMAT);
     });
 
     test("throws when project file throws on import", async () => {
@@ -193,6 +221,7 @@ describe("create-resource-helpers", () => {
         projectName: "Main",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("import { MsgResource, getLang } from '@worldware/msg'");
@@ -218,6 +247,7 @@ describe("create-resource-helpers", () => {
         projectName: "Main",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: false,
       });
       expect(content).toContain("const { MsgResource, getLang } = require('@worldware/msg')");
@@ -240,6 +270,7 @@ describe("create-resource-helpers", () => {
         projectName: "myProject",
         sourceLocale: "ar",
         dir: "rtl",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("dir: 'rtl'");
@@ -251,6 +282,7 @@ describe("create-resource-helpers", () => {
         projectName: "app",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("title: 'my-messages'");
@@ -263,6 +295,7 @@ describe("create-resource-helpers", () => {
         projectName: "p",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("title: 't'");
@@ -276,6 +309,7 @@ describe("create-resource-helpers", () => {
         projectName: "myProject",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("title: 'O\\'Brien'");
@@ -288,6 +322,7 @@ describe("create-resource-helpers", () => {
         projectName: "O'Brien",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain("import project from '#i18n/projects/O\\'Brien.js'");
@@ -299,6 +334,7 @@ describe("create-resource-helpers", () => {
         projectName: "myProject",
         sourceLocale: "en-US",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toMatch(/lang:\s*'[^']*'/);
@@ -310,6 +346,7 @@ describe("create-resource-helpers", () => {
         projectName: "Main",
         sourceLocale: "en",
         dir: "ltr",
+        format: "MF2",
         isEsm: true,
       });
       expect(content).toContain(
@@ -325,19 +362,40 @@ describe("create-resource-helpers", () => {
           projectName: "Main",
           sourceLocale: "en",
           dir: "ltr",
+          format: "MF2",
           isEsm,
         });
         expect(content).toContain("attributes: { dnt: true }");
         expect(content).toContain("content: 'This is first message.'");
         expect(content).toContain("content: 'This is the second message.'");
-        expect(content).toContain(
-          "content: 'The {name} parameter holds the user name.'"
-        );
+        expect(content).toMatch(/content: 'The \{\$?name\} parameter holds the user name\.'/);
         // .add() is still documented as the untyped way to add messages.
         expect(content).toMatch(/add\(key, value, attributes, notes\)/);
         expect(content).not.toMatch(/\.add\('sampleKey/);
       }
     );
+  });
+
+  describe("generateMsgResourceContent sample parameter", () => {
+    test.each([
+      { format: "MF1", isEsm: true, param: "{name}" },
+      { format: "MF1", isEsm: false, param: "{name}" },
+      { format: "MF2", isEsm: true, param: "{$name}" },
+      { format: "MF2", isEsm: false, param: "{$name}" },
+      { format: "NONE", isEsm: true, param: "{name}" },
+      { format: "NONE", isEsm: false, param: "{name}" },
+    ] as const)("writes $param for $format (isEsm=$isEsm)", ({ format, isEsm, param }) => {
+      const content = generateMsgResourceContent({
+        title: "Messages",
+        projectName: "Main",
+        sourceLocale: "en",
+        dir: "ltr",
+        format,
+        isEsm,
+      });
+      expect(content).toContain(`value: 'Hi, ${param}'`);
+      expect(content).toContain(`content: 'The ${param} parameter holds the user name.'`);
+    });
   });
 
   describe("writeMsgResourceFile", () => {

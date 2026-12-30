@@ -115,6 +115,7 @@ export default project;
       projectName: "Main",
       sourceLocale: "en",
       dir: "ltr",
+      format: "MF2",
       isEsm: true,
     });
 

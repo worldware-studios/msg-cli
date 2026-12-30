@@ -57,14 +57,14 @@ describe.each([
     expect(xliff).toContain("sampleKey");
     expect(xliff).toContain("sampleKey2");
     expect(xliff).toContain("Sample value.");
-    expect(xliff).toContain("Hi, {name}");
-    expect(xliff).toContain("The {name} parameter holds the user name.");
+    expect(xliff).toContain("Hi, {$name}");
+    expect(xliff).toContain("The {$name} parameter holds the user name.");
 
     writeFileSync(
       join(tmp, "l10n", "xliff", "Main.fr.xliff"),
       translateXliff(xliff, {
         "Sample value.": "Valeur d’exemple.",
-        "Hi, {name}": "Salut, {name}",
+        "Hi, {$name}": "Salut, {$name}",
       })
     );
 
@@ -81,7 +81,7 @@ describe.each([
       Object.fromEntries(translated.messages.map((m) => [m.key, m.value]))
     ).toMatchObject({
       sampleKey: "Valeur d’exemple.",
-      sampleKey2: "Salut, {name}",
+      sampleKey2: "Salut, {$name}",
     });
   });
 });
